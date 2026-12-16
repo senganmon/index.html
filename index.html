@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ポイントランチャー">
+  <title>GPSポイントランチャー</title>
+  <style>
+    :root {
+      --primary: #111827;
+      --accent: #2563eb;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; padding-bottom: 40px; background: var(--bg); color: var(--text); }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .badge { font-size: 0.7rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .card h2 { font-size: 0.95rem; margin: 0 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+    .status-box { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    .status-active { color: #059669; font-weight: bold; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin: 10px 0 4px; }
+    input[type="text"], input[type="number"], input[type="file"] {
+      width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; background: #fff;
+    }
+    .row { display: flex; gap: 8px; align-items: flex-end; }
+    .row > div { flex: 1; }
+    button {
+      width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; margin-top: 10px; transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.7; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e5e7eb; color: var(--text); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-sm { padding: 8px 10px; font-size: 0.78rem; margin-top: 0; width: auto; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
+    .btn-test { background: #dbeafe; color: #1d4ed8; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
+    .btn-show { background: #111827; color: #fff; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
+    
+    .shop-item {
+      padding: 12px 0; border-bottom: 1px solid #f3f4f6;
+    }
+    .shop-item:last-child { border-bottom: none; }
+    .shop-name { font-weight: bold; font-size: 0.95rem; }
+    .shop-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; margin-bottom: 8px; }
+    .shop-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* 全画面バーコードモーダル */
+    #popup-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+      z-index: 99999; flex-direction: column; justify-content: center; align-items: center; padding: 16px;
+    }
+    .popup-card {
+      background: #fff; width: 100%; max-width: 400px; border-radius: 16px; padding: 20px;
+      text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4);
+    }
+    .popup-badge {
+      display: inline-block; background: #dcfce7; color: #166534; font-size: 0.75rem;
+      font-weight: bold; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .popup-title { font-size: 1.25rem; font-weight: bold; margin: 0 0 12px; }
+    .barcode-img {
+      width: 100%; max-height: 250px; object-fit: contain; border: 2px solid #e5e7eb;
+      border-radius: 8px; background: #fff; padding: 8px;
+    }
+    .pay-label { font-size: 0.75rem; color: var(--muted); margin: 14px 0 8px; font-weight: bold; }
+    .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pay-btn {
+      display: block; padding: 12px 8px; border-radius: 8px; font-size: 0.85rem; font-weight: bold;
+      text-decoration: none; text-align: center; color: #fff;
+    }
+    .pay-paypay { background: #ff0033; }
+    .pay-rakuten { background: #bf0000; }
+    .pay-dbarai { background: #cc0033; }
+    .pay-wallet { background: #111827; }
+  </style>
+</head>
+<body>
+
+  <h1>
+    GPSポイントランチャー
+    <span class="badge">Web / PWA版</span>
+  </h1>
+
+  <!-- GPSステータス -->
+  <div class="card">
+    <h2>📍 位置情報・自動検知ステータス</h2>
+    <div class="status-box" id="gps-status">「実機GPS監視を開始」を押すと、店舗に近づいた際に自動でバーコードを表示します。</div>
+    <button class="btn-accent" onclick="startGPS()">実機GPS監視を開始する</button>
+    <button class="btn-secondary" onclick="resetSimulation()">仮想テスト位置を解除</button>
+  </div>
+
+  <!-- 登録済み店舗リスト -->
+  <div class="card">
+    <h2>🏪 登録済み店舗（半径100mで自動表示）</h2>
+    <div id="shop-list"></div>
+  </div>
+
+  <!-- 新規店舗登録 -->
+  <div class="card">
+    <h2>➕ 新しい店舗・バーコードを登録</h2>
+    <label>店舗名</label>
+    <input type="text" id="shop-name" placeholder="例：〇〇スーパー 浦安店">
+
+    <label>会員バーコード画像（スクショ等）</label>
+    <input type="file" id="shop-image" accept="image/*">
+
+    <label>場所の指定方法（店名検索 or 現在地）</label>
+    <div class="row">
+      <div>
+        <input type="text" id="search-query" placeholder="例：浦安駅 または 店舗住所">
+      </div>
+      <button type="button" class="btn-secondary btn-sm" onclick="searchAddress()">検索</button>
+    </div>
+    <button type="button" class="btn-secondary" onclick="fillCurrentLocation()">📍 今いる場所（現在地）の座標を入力</button>
+
+    <div class="row">
+      <div>
+        <label>緯度 (Latitude)</label>
+        <input type="number" id="shop-lat" step="any" placeholder="35.6538">
+      </div>
+      <div>
+        <label>経度 (Longitude)</label>
+        <input type="number" id="shop-lng" step="any" placeholder="139.9020">
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="addShop()">この店舗を登録する</button>
+  </div>
+
+  <!-- 自動ポップアップ画面 -->
+  <div id="popup-overlay">
+    <div class="popup-card">
+      <div class="popup-badge" id="popup-reason">📍 店舗エリア検知</div>
+      <div class="popup-title" id="popup-shop-name">店舗名</div>
+      <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード">
+      
+      <div class="pay-label">▼ ポイントを提示したら決済アプリを起動</div>
+      <div class="pay-grid">
+        <a href="paypay://" class="pay-btn pay-paypay">PayPay</a>
+        <a href="rakutenpay://" class="pay-btn pay-rakuten">楽天ペイ</a>
+        <a href="dbarai://" class="pay-btn pay-dbarai">d払い</a>
+        <a href="shoebox://" class="pay-btn pay-wallet">Appleウォレット</a>
+      </div>
+
+      <button class="btn-secondary" style="margin-top:14px;" onclick="closePopup()">閉じる（この店舗は一時スキップ）</button>
+    </div>
+  </div>
+
+<script>
+  const TRIGGER_RADIUS_M = 100;
+  let shops = JSON.parse(localStorage.getItem('gps_point_shops_v1') || '[]');
+  let currentLat = null;
+  let currentLng = null;
+  let isSimulated = false;
+  let watchId = null;
+  let dismissedShopId = null;
+
+  // 初回サンプルデータ
+  if (shops.length === 0) {
+    const dummyCanvas = document.createElement('canvas');
+    dummyCanvas.width = 400; dummyCanvas.height = 160;
+    const ctx = dummyCanvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 400, 160);
+    ctx.fillStyle = '#000000';
+    for (let i = 30; i < 370; i += 6) {
+      if (Math.random() > 0.35) ctx.fillRect(i, 20, (Math.random() > 0.5 ? 4 : 2), 100);
+    }
+    ctx.font = '16px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('2900 1234 5678 9012', 200, 142);
+
+    shops.push({
+      id: 'demo-1',
+      name: 'デモ店舗（サンプルスーパー）',
+      lat: 35.6538,
+      lng: 139.9020,
+      image: dummyCanvas.toDataURL('image/png')
+    });
+    saveShops();
+  }
+
+  function saveShops() {
+    localStorage.setItem('gps_point_shops_v1', JSON.stringify(shops));
+    renderShops();
+  }
+
+  function calcDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function renderShops() {
+    const listEl = document.getElementById('shop-list');
+    if (shops.length === 0) {
+      listEl.innerHTML = '<div class="status-box">登録店舗がありません。下のフォームから追加してください。</div>';
+      return;
+    }
+    listEl.innerHTML = shops.map(shop => {
+      let distText = `緯度:${shop.lat.toFixed(4)}, 経度:${shop.lng.toFixed(4)}`;
+      if (currentLat !== null && currentLng !== null) {
+        const d = Math.round(calcDistance(currentLat, currentLng, shop.lat, shop.lng));
+        distText += ` ｜ 現在地から <strong>約${d}m</strong>`;
+      }
+      return `
+        <div class="shop-item">
+          <div class="shop-name">${escapeHtml(shop.name)}</div>
+          <div class="shop-meta">${distText}</div>
+          <div class="shop-actions">
+            <button class="btn-show" onclick="manualShow('${shop.id}')">今すぐ表示</button>
+            <button class="btn-test" onclick="simulateLocation('${shop.id}')">ここへ移動(テスト)</button>
+            <button class="btn-danger" onclick="deleteShop('${shop.id}')">削除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function checkProximity() {
+    if (currentLat === null || currentLng === null) return;
+    renderShops();
+
+    let nearest = null;
+    let minDist = Infinity;
+
+    for (const shop of shops) {
+      const dist = calcDistance(currentLat, currentLng, shop.lat, shop.lng);
+      if (dist <= TRIGGER_RADIUS_M && dist < minDist) {
+        minDist = dist;
+        nearest = shop;
+      }
+    }
+
+    if (nearest && nearest.id !== dismissedShopId) {
+      showPopup(nearest, Math.round(minDist), false);
+    }
+  }
+
+  function manualShow(shopId) {
+    const shop = shops.find(s => s.id === shopId);
+    if (!shop) return;
+    showPopup(shop, 0, true);
+  }
+
+  function showPopup(shop, dist, isManual) {
+    document.getElementById('popup-shop-name').textContent = shop.name;
+    document.getElementById('popup-barcode-img').src = shop.image;
+    if (isManual) {
+      document.getElementById('popup-reason').textContent = '📱 手動表示モード';
+    } else if (isSimulated) {
+      document.getElementById('popup-reason').textContent = `🧪 テスト検知（店舗まで ${dist}m）`;
+    } else {
+      document.getElementById('popup-reason').textContent = `📍 店舗エリア検知（店舗まで約 ${dist}m）`;
+    }
+    document.getElementById('popup-overlay').style.display = 'flex';
+  }
+
+  function closePopup() {
+    const currentName = document.getElementById('popup-shop-name').textContent;
+    const target = shops.find(s => s.name === currentName);
+    if (target) dismissedShopId = target.id;
+    document.getElementById('popup-overlay').style.display = 'none';
+  }
+
+  function simulateLocation(shopId) {
+    const shop = shops.find(s => s.id === shopId);
+    if (!shop) return;
+    isSimulated = true;
+    dismissedShopId = null;
+    currentLat = shop.lat;
+    currentLng = shop.lng;
+    document.getElementById('gps-status').innerHTML =
+      `<span class="status-active">🧪 仮想位置テスト中：</span> ${escapeHtml(shop.name)} の目の前に移動しました`;
+    checkProximity();
+  }
+
+  function resetSimulation() {
+    isSimulated = false;
+    dismissedShopId = null;
+    document.getElementById('popup-overlay').style.display = 'none';
+    document.getElementById('gps-status').textContent = '仮想テストを解除しました。';
+    if (watchId !== null) startGPS();
+  }
+
+  function startGPS() {
+    if (!navigator.geolocation) {
+      alert('このブラウザはGPSに対応していません。');
+      return;
+    }
+    isSimulated = false;
+    document.getElementById('gps-status').textContent = 'GPS信号を取得中...（位置情報の許可を求められたら「許可」を押してください）';
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (isSimulated) return;
+        currentLat = pos.coords.latitude;
+        currentLng = pos.coords.longitude;
+        const acc = Math.round(pos.coords.accuracy);
+        document.getElementById('gps-status').innerHTML =
+          `<span class="status-active">📡 GPS監視中</span>（精度: ±${acc}m）<br>現在地: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+        checkProximity();
+      },
+      (err) => {
+        document.getElementById('gps-status').textContent = `GPSエラー: ${err.message}`;
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  }
+
+  async function searchAddress() {
+    const q = document.getElementById('search-query').value.trim();
+    if (!q) return alert('検索する住所や駅名を入力してください');
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        document.getElementById('shop-lat').value = parseFloat(data[0].lat).toFixed(6);
+        document.getElementById('shop-lng').value = parseFloat(data[0].lon).toFixed(6);
+        alert(`座標を取得しました：\n${data[0].display_name}`);
+      } else {
+        alert('場所が見つかりませんでした。駅名や住所で再度お試しください。');
+      }
+    } catch (e) {
+      alert('検索に失敗しました。ネットワーク接続を確認してください。');
+    }
+  }
+
+  function fillCurrentLocation() {
+    if (!navigator.geolocation) return alert('GPS非対応です');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        document.getElementById('shop-lat').value = pos.coords.latitude.toFixed(6);
+        document.getElementById('shop-lng').value = pos.coords.longitude.toFixed(6);
+        alert('現在地の座標を入力しました！');
+      },
+      (err) => alert('現在地を取得できませんでした: ' + err.message),
+      { enableHighAccuracy: true }
+    );
+  }
+
+  function addShop() {
+    const name = document.getElementById('shop-name').value.trim();
+    const lat = parseFloat(document.getElementById('shop-lat').value);
+    const lng = parseFloat(document.getElementById('shop-lng').value);
+    const fileInput = document.getElementById('shop-image');
+
+    if (!name || isNaN(lat) || isNaN(lng)) {
+      alert('店舗名・緯度・経度を正しく入力してください。');
+      return;
+    }
+    if (!fileInput.files || !fileInput.files[0]) {
+      alert('会員バーコードの画像を選択してください。');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      // 画像容量を軽くするためリサイズ圧縮（localStorage上限対策）
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxW = 800;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedData = canvas.toDataURL('image/jpeg', 0.85);
+
+        shops.push({
+          id: 'shop-' + Date.now(),
+          name: name,
+          lat: lat,
+          lng: lng,
+          image: compressedData
+        });
+        saveShops();
+        document.getElementById('shop-name').value = '';
+        document.getElementById('shop-image').value = '';
+        alert(`「${name}」を登録しました！`);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(fileInput.files[0]);
+  }
+
+  function deleteShop(id) {
+    if (!confirm('この店舗を削除しますか？')) return;
+    shops = shops.filter(s => s.id !== id);
+    saveShops();
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  renderShops();
+</script>
+</body>
+</html>
