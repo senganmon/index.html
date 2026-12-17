@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ポイントランチャー">
   <title>GPSポイントランチャー</title>
+  <!-- QRコード自動解析・再生成用ライブラリ（無料CDN） -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
     :root {
       --primary: #111827;
@@ -18,8 +21,8 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 16px; padding-bottom: 48px; background: var(--bg); color: var(--text); }
-    h1 { font-size: 1.2rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
-    .badge { font-size: 0.7rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
+    h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .badge { font-size: 0.68rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .card h2 { font-size: 0.95rem; margin: 0 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
     .status-box { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
@@ -29,7 +32,7 @@
     input[type="text"], input[type="file"] {
       width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; background: #fff;
     }
-    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
     button {
       width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
       cursor: pointer; margin-top: 12px; transition: opacity 0.2s;
@@ -45,7 +48,8 @@
     .brand-item { padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
     .brand-item:last-child { border-bottom: none; }
     .brand-header { display: flex; justify-content: space-between; align-items: center; }
-    .brand-name { font-weight: bold; font-size: 1rem; }
+    .brand-name { font-weight: bold; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .tag-qr { font-size: 0.65rem; background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
     .brand-meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; margin-bottom: 8px; line-height: 1.4; }
     .brand-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -68,12 +72,13 @@
       font-weight: bold; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
     }
     .popup-title { font-size: 1.25rem; font-weight: bold; margin: 0 0 4px; }
-    .popup-sub { font-size: 0.78rem; color: var(--muted); margin: 0 0 12px; }
+    .popup-sub { font-size: 0.78rem; color: var(--muted); margin: 0 0 10px; }
     .barcode-img {
-      width: 100%; max-height: 250px; object-fit: contain; border: 2px solid #e5e7eb;
-      border-radius: 8px; background: #fff; padding: 8px;
+      width: 100%; max-height: 320px; object-fit: contain; border: 2px solid #e5e7eb;
+      border-radius: 8px; background: #fff; padding: 8px; cursor: zoom-in;
     }
-    .pay-label { font-size: 0.75rem; color: var(--muted); margin: 14px 0 8px; font-weight: bold; }
+    .tap-hint { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+    .pay-label { font-size: 0.75rem; color: var(--muted); margin: 12px 0 8px; font-weight: bold; }
     .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .pay-btn {
       display: block; padding: 12px 8px; border-radius: 8px; font-size: 0.85rem; font-weight: bold;
@@ -83,13 +88,21 @@
     .pay-rakuten { background: #bf0000; }
     .pay-dbarai { background: #cc0033; }
     .pay-wallet { background: #111827; }
+
+    /* タップ拡大用オーバーレイ */
+    #zoom-overlay {
+      display: none; position: fixed; inset: 0; background: #ffffff;
+      z-index: 100000; flex-direction: column; justify-content: center; align-items: center; padding: 16px;
+    }
+    #zoom-img { width: 100%; max-width: 95vw; max-height: 85vh; object-fit: contain; }
+    .zoom-close { margin-top: 16px; font-size: 0.85rem; color: #6b7280; font-weight: bold; }
   </style>
 </head>
 <body>
 
   <h1>
     GPSポイントランチャー
-    <span class="badge">大容量DB対応版</span>
+    <span class="badge">QR自動最適化版</span>
   </h1>
 
   <!-- 自動GPS＆周辺店舗検索ステータス -->
@@ -115,8 +128,9 @@
     <input type="text" id="brand-name" placeholder="例：マツモトキヨシ、セブン-イレブン、マクドナルド">
     <div class="hint">※チェーン名を1つ登録すると、全国の店舗に近づいた際に自動で反応します。</div>
 
-    <label>会員バーコード画像（スクショ等）</label>
+    <label>会員バーコード／QR画像（スクショそのままOK）</label>
     <input type="file" id="brand-image" accept="image/*">
+    <div class="hint">※QRコードが含まれるスクショは自動で読み取り、くっきりした大サイズに再生成します。</div>
 
     <button class="btn-primary" id="add-btn" onclick="addBrand()">この会員証を登録する</button>
   </div>
@@ -135,8 +149,9 @@
       <div class="popup-badge" id="popup-reason">📍 店舗エリア検知</div>
       <div class="popup-title" id="popup-brand-name">店舗名</div>
       <div class="popup-sub" id="popup-branch-name"></div>
-      <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード">
-      
+      <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード" onclick="openZoom()">
+      <div class="tap-hint">▲ タップで画面いっぱいに拡大表示</div>
+
       <div class="pay-label">▼ ポイントを提示したら決済アプリを起動</div>
       <div class="pay-grid">
         <a href="paypay://" class="pay-btn pay-paypay">PayPay</a>
@@ -147,6 +162,12 @@
 
       <button class="btn-secondary" style="margin-top:14px;" onclick="closePopup()">閉じる（この店舗は一時スキップ）</button>
     </div>
+  </div>
+
+  <!-- タップ拡大オーバーレイ -->
+  <div id="zoom-overlay" onclick="closeZoom()">
+    <img id="zoom-img" src="" alt="拡大コード">
+    <div class="zoom-close">画面をタップして閉じる</div>
   </div>
 
 <script>
@@ -178,10 +199,7 @@
           database.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = (e) => {
-        db = e.target.result;
-        resolve(db);
-      };
+      req.onsuccess = (e) => { db = e.target.result; resolve(db); };
       req.onerror = (e) => reject(e.target.error);
     });
   }
@@ -189,8 +207,7 @@
   function dbGetAll() {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
+      const req = tx.objectStore(STORE_NAME).getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
@@ -199,8 +216,7 @@
   function dbPut(item) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.put(item);
+      const req = tx.objectStore(STORE_NAME).put(item);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
@@ -209,14 +225,12 @@
   function dbDelete(id) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.delete(id);
+      const req = tx.objectStore(STORE_NAME).delete(id);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
   }
 
-  // サンプルデータ生成（重複防止）
   async function ensureSampleData() {
     brands = await dbGetAll();
     if (brands.length === 0) {
@@ -234,7 +248,8 @@
       const sample = {
         id: 'sample-matsukiyo',
         name: 'マツモトキヨシ',
-        image: dummyCanvas.toDataURL('image/png')
+        image: dummyCanvas.toDataURL('image/png'),
+        isOptimizedQR: false
       };
       await dbPut(sample);
       brands = [sample];
@@ -260,6 +275,7 @@
       .toLowerCase();
   }
 
+  // Overpass APIで現在地周辺の店舗データを一括取得（予備サーバー自動切り替え版）
   async function fetchNearbyStores(lat, lng, force = false) {
     if (isFetchingApi || brands.length === 0) return;
 
@@ -280,39 +296,56 @@
       out center tags;
     `;
 
-    try {
-      const res = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        body: 'data=' + encodeURIComponent(query)
-      });
-      const data = await res.json();
+    const endpoints = [
+      'https://overpass-api.de/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+    ];
 
-      nearbyPlaces = (data.elements || []).map(el => {
-        const pLat = el.lat || (el.center && el.center.lat);
-        const pLng = el.lon || (el.center && el.center.lon);
-        const pName = (el.tags && (el.tags.name || el.tags.brand)) || '';
-        return { name: pName, lat: pLat, lng: pLng };
-      }).filter(p => p.name && p.lat && p.lng);
+    let success = false;
+    for (const url of endpoints) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        const res = await fetch(url, {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(query),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
 
-      lastFetchLat = lat;
-      lastFetchLng = lng;
+        if (!res.ok) continue;
+        const data = await res.json();
 
-      document.getElementById('api-status').innerHTML =
-        `🗺 周辺${SEARCH_RADIUS_M}m内の施設 <strong>${nearbyPlaces.length}件</strong> をスキャン完了`;
-      checkProximity();
-    } catch (e) {
-      document.getElementById('api-status').innerHTML =
-        '<span class="status-warn">⚠️ 地図データの取得に失敗しました（再検索ボタンで再試行）</span>';
-    } finally {
-      isFetchingApi = false;
+        nearbyPlaces = (data.elements || []).map(el => {
+          const pLat = el.lat || (el.center && el.center.lat);
+          const pLng = el.lon || (el.center && el.center.lon);
+          const pName = (el.tags && (el.tags.name || el.tags.brand)) || '';
+          return { name: pName, lat: pLat, lng: pLng };
+        }).filter(p => p.name && p.lat && p.lng);
+
+        lastFetchLat = lat;
+        lastFetchLng = lng;
+        success = true;
+
+        document.getElementById('api-status').innerHTML =
+          `🗺 周辺${SEARCH_RADIUS_M}m内の施設 <strong>${nearbyPlaces.length}件</strong> をスキャン完了`;
+        checkProximity();
+        break;
+      } catch (e) {
+        continue;
+      }
     }
+
+    if (!success) {
+      document.getElementById('api-status').innerHTML =
+        '<span class="status-warn">⚠️ 地図サーバーが混雑中です（少し待って再検索してください）</span>';
+    }
+    isFetchingApi = false;
   }
 
   function forceRefreshNearby() {
-    if (currentLat === null || currentLng === null) {
-      startGPS();
-      return;
-    }
+    if (currentLat === null || currentLng === null) { startGPS(); return; }
     fetchNearbyStores(currentLat, currentLng, true);
   }
 
@@ -353,11 +386,12 @@
           statusLine = `周辺${SEARCH_RADIUS_M}m以内に該当店舗なし`;
         }
       }
+      const qrBadge = brand.isOptimizedQR ? '<span class="tag-qr">QR高画質化済</span>' : '';
 
       return `
         <div class="brand-item">
           <div class="brand-header">
-            <div class="brand-name">${escapeHtml(brand.name)}</div>
+            <div class="brand-name">${escapeHtml(brand.name)} ${qrBadge}</div>
           </div>
           <div class="brand-meta">${statusLine}</div>
           <div class="brand-actions">
@@ -420,6 +454,17 @@
     document.getElementById('popup-overlay').style.display = 'none';
   }
 
+  function openZoom() {
+    const src = document.getElementById('popup-barcode-img').src;
+    if (!src) return;
+    document.getElementById('zoom-img').src = src;
+    document.getElementById('zoom-overlay').style.display = 'flex';
+  }
+
+  function closeZoom() {
+    document.getElementById('zoom-overlay').style.display = 'none';
+  }
+
   function simulateNearBrand(brandId) {
     const brand = brands.find(b => b.id === brandId);
     if (!brand) return;
@@ -464,6 +509,40 @@
     );
   }
 
+  // スクショからQRコードを読み取り、くっきり高解像度に再生成する
+  async function tryOptimizeQR(img) {
+    try {
+      if (typeof jsQR === 'undefined' || typeof QRCode === 'undefined') return null;
+
+      // 解析用キャンバス（大きすぎると重いので最大幅1000pxに調整）
+      const scanCanvas = document.createElement('canvas');
+      const maxScanW = 1000;
+      const scale = Math.min(1, maxScanW / img.width);
+      scanCanvas.width = Math.round(img.width * scale);
+      scanCanvas.height = Math.round(img.height * scale);
+      const ctx = scanCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, scanCanvas.width, scanCanvas.height);
+
+      const imageData = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'attemptBoth'
+      });
+
+      if (code && code.data) {
+        // 読み取った中身から、新品の高解像度QRコード画像を生成
+        const crispQrDataUrl = await QRCode.toDataURL(code.data, {
+          width: 600,
+          margin: 2,
+          color: { dark: '#000000', light: '#ffffff' }
+        });
+        return crispQrDataUrl;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function addBrand() {
     const nameInput = document.getElementById('brand-name');
     const fileInput = document.getElementById('brand-image');
@@ -475,12 +554,12 @@
       return;
     }
     if (!fileInput.files || !fileInput.files[0]) {
-      alert('会員バーコードの画像を選択してください。');
+      alert('会員バーコード／QR画像を選択してください。');
       return;
     }
 
     btn.disabled = true;
-    btn.textContent = '保存中...';
+    btn.textContent = '解析・保存中...';
 
     const reader = new FileReader();
     reader.onerror = () => {
@@ -498,19 +577,31 @@
       };
       img.onload = async function() {
         try {
-          const canvas = document.createElement('canvas');
-          const maxW = 700;
-          const scale = Math.min(1, maxW / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressedData = canvas.toDataURL('image/jpeg', 0.8);
+          // 1. まずQRコードの自動検知＆高画質再生成を試す
+          const optimizedQr = await tryOptimizeQR(img);
+          let finalDataUrl = '';
+          let isOptimizedQR = false;
+
+          if (optimizedQr) {
+            finalDataUrl = optimizedQr;
+            isOptimizedQR = true;
+          } else {
+            // 2. QRが見つからない場合（横長バーコード等）は元の画像を圧縮保存
+            const canvas = document.createElement('canvas');
+            const maxW = 800;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            finalDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          }
 
           const newItem = {
             id: 'brand-' + Date.now(),
             name: name,
-            image: compressedData
+            image: finalDataUrl,
+            isOptimizedQR: isOptimizedQR
           };
 
           await dbPut(newItem);
@@ -519,7 +610,12 @@
 
           nameInput.value = '';
           fileInput.value = '';
-          alert(`「${name}」を登録しました！`);
+
+          if (isOptimizedQR) {
+            alert(`「${name}」を登録しました！\nQRコードを自動検知し、くっきり大サイズに最適化しました。`);
+          } else {
+            alert(`「${name}」を登録しました！`);
+          }
           checkProximity();
         } catch (err) {
           alert('保存エラーが発生しました: ' + (err.message || err));
