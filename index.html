@@ -17,43 +17,48 @@
       --muted: #6b7280;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 16px; padding-bottom: 40px; background: var(--bg); color: var(--text); }
+    body { margin: 0; padding: 16px; padding-bottom: 48px; background: var(--bg); color: var(--text); }
     h1 { font-size: 1.2rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
     .badge { font-size: 0.7rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-    .card h2 { font-size: 0.95rem; margin: 0 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
-    .status-box { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    .card h2 { font-size: 0.95rem; margin: 0 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .status-box { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
     .status-active { color: #059669; font-weight: bold; }
+    .status-warn { color: #d97706; font-weight: bold; }
     label { display: block; font-size: 0.8rem; font-weight: 600; margin: 10px 0 4px; }
-    input[type="text"], input[type="number"], input[type="file"] {
+    input[type="text"], input[type="file"] {
       width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; background: #fff;
     }
-    .row { display: flex; gap: 8px; align-items: flex-end; }
-    .row > div { flex: 1; }
+    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
     button {
       width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
-      cursor: pointer; margin-top: 10px; transition: opacity 0.2s;
+      cursor: pointer; margin-top: 12px; transition: opacity 0.2s;
     }
     button:active { opacity: 0.7; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: #e5e7eb; color: var(--text); }
-    .btn-accent { background: var(--accent); color: #fff; }
-    .btn-sm { padding: 8px 10px; font-size: 0.78rem; margin-top: 0; width: auto; }
-    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
-    .btn-test { background: #dbeafe; color: #1d4ed8; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
-    .btn-show { background: #111827; color: #fff; padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
-    
-    .shop-item {
+    .btn-sm { padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
+    .btn-show { background: #111827; color: #fff; }
+    .btn-test { background: #dbeafe; color: #1d4ed8; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+
+    .brand-item {
       padding: 12px 0; border-bottom: 1px solid #f3f4f6;
     }
-    .shop-item:last-child { border-bottom: none; }
-    .shop-name { font-weight: bold; font-size: 0.95rem; }
-    .shop-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; margin-bottom: 8px; }
-    .shop-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .brand-item:last-child { border-bottom: none; }
+    .brand-header { display: flex; justify-content: space-between; align-items: center; }
+    .brand-name { font-weight: bold; font-size: 1rem; }
+    .brand-meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; margin-bottom: 8px; line-height: 1.4; }
+    .brand-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    details.dev-box {
+      background: #e5e7eb; border-radius: 10px; padding: 10px 14px; font-size: 0.8rem; color: #374151;
+    }
+    details.dev-box summary { font-weight: bold; cursor: pointer; }
 
     /* 全画面バーコードモーダル */
     #popup-overlay {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92);
       z-index: 99999; flex-direction: column; justify-content: center; align-items: center; padding: 16px;
     }
     .popup-card {
@@ -64,7 +69,8 @@
       display: inline-block; background: #dcfce7; color: #166534; font-size: 0.75rem;
       font-weight: bold; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
     }
-    .popup-title { font-size: 1.25rem; font-weight: bold; margin: 0 0 12px; }
+    .popup-title { font-size: 1.25rem; font-weight: bold; margin: 0 0 4px; }
+    .popup-sub { font-size: 0.78rem; color: var(--muted); margin: 0 0 12px; }
     .barcode-img {
       width: 100%; max-height: 250px; object-fit: contain; border: 2px solid #e5e7eb;
       border-radius: 8px; background: #fff; padding: 8px;
@@ -85,60 +91,52 @@
 
   <h1>
     GPSポイントランチャー
-    <span class="badge">Web / PWA版</span>
+    <span class="badge">全国チェーン自動対応</span>
   </h1>
 
-  <!-- GPSステータス -->
+  <!-- 自動GPS＆周辺店舗検索ステータス -->
   <div class="card">
-    <h2>📍 位置情報・自動検知ステータス</h2>
-    <div class="status-box" id="gps-status">「実機GPS監視を開始」を押すと、店舗に近づいた際に自動でバーコードを表示します。</div>
-    <button class="btn-accent" onclick="startGPS()">実機GPS監視を開始する</button>
-    <button class="btn-secondary" onclick="resetSimulation()">仮想テスト位置を解除</button>
+    <h2>
+      <span>📡 自動検知ステータス</span>
+      <button class="btn-secondary btn-sm" onclick="forceRefreshNearby()">周辺を再検索</button>
+    </h2>
+    <div class="status-box" id="gps-status">起動中... 位置情報を取得しています</div>
+    <div class="status-box" id="api-status" style="margin-top:4px;"></div>
   </div>
 
-  <!-- 登録済み店舗リスト -->
+  <!-- 登録済みチェーン店・会員証リスト -->
   <div class="card">
-    <h2>🏪 登録済み店舗（半径100mで自動表示）</h2>
-    <div id="shop-list"></div>
+    <h2>💳 登録済みの会員証（半径100mで自動表示）</h2>
+    <div id="brand-list"></div>
   </div>
 
-  <!-- 新規店舗登録 -->
+  <!-- 新規会員証登録（チェーン名のみ） -->
   <div class="card">
-    <h2>➕ 新しい店舗・バーコードを登録</h2>
-    <label>店舗名</label>
-    <input type="text" id="shop-name" placeholder="例：〇〇スーパー 浦安店">
+    <h2>➕ 新しい会員証を登録</h2>
+    <label>店舗・チェーン名</label>
+    <input type="text" id="brand-name" placeholder="例：マツモトキヨシ、セブン-イレブン、ライフ">
+    <div class="hint">※「マツモトキヨシ」と登録すると、全国の店舗に近づいた際に自動で反応します。</div>
 
     <label>会員バーコード画像（スクショ等）</label>
-    <input type="file" id="shop-image" accept="image/*">
+    <input type="file" id="brand-image" accept="image/*">
 
-    <label>場所の指定方法（店名検索 or 現在地）</label>
-    <div class="row">
-      <div>
-        <input type="text" id="search-query" placeholder="例：浦安駅 または 店舗住所">
-      </div>
-      <button type="button" class="btn-secondary btn-sm" onclick="searchAddress()">検索</button>
-    </div>
-    <button type="button" class="btn-secondary" onclick="fillCurrentLocation()">📍 今いる場所（現在地）の座標を入力</button>
-
-    <div class="row">
-      <div>
-        <label>緯度 (Latitude)</label>
-        <input type="number" id="shop-lat" step="any" placeholder="35.6538">
-      </div>
-      <div>
-        <label>経度 (Longitude)</label>
-        <input type="number" id="shop-lng" step="any" placeholder="139.9020">
-      </div>
-    </div>
-
-    <button class="btn-primary" onclick="addShop()">この店舗を登録する</button>
+    <button class="btn-primary" onclick="addBrand()">この会員証を登録する</button>
   </div>
+
+  <!-- 開発・テスト用折りたたみメニュー -->
+  <details class="dev-box">
+    <summary>🛠 テスト・デバッグメニュー</summary>
+    <p style="margin:8px 0;">店に行かずに自動ポップアップをテストしたい場合は、各カードの「テスト表示」を押すか、以下からGPSを再起動できます。</p>
+    <button class="btn-secondary btn-sm" onclick="startGPS()">GPS監視を再起動</button>
+    <button class="btn-secondary btn-sm" onclick="resetSimulation()">仮想テスト解除</button>
+  </details>
 
   <!-- 自動ポップアップ画面 -->
   <div id="popup-overlay">
     <div class="popup-card">
       <div class="popup-badge" id="popup-reason">📍 店舗エリア検知</div>
-      <div class="popup-title" id="popup-shop-name">店舗名</div>
+      <div class="popup-title" id="popup-brand-name">店舗名</div>
+      <div class="popup-sub" id="popup-branch-name"></div>
       <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード">
       
       <div class="pay-label">▼ ポイントを提示したら決済アプリを起動</div>
@@ -154,16 +152,23 @@
   </div>
 
 <script>
-  const TRIGGER_RADIUS_M = 100;
-  let shops = JSON.parse(localStorage.getItem('gps_point_shops_v1') || '[]');
+  const TRIGGER_RADIUS_M = 100;      // 自動ポップアップする距離（100m）
+  const SEARCH_RADIUS_M = 600;       // Overpass APIで周辺店舗を検索する範囲（600m）
+  const REFETCH_DISTANCE_M = 300;    // 再検索を行う移動距離（300m）
+
+  let brands = JSON.parse(localStorage.getItem('gps_point_brands_v2') || '[]');
+  let nearbyPlaces = [];             // Overpass APIから取得した周辺店舗リスト
+  let lastFetchLat = null;
+  let lastFetchLng = null;
   let currentLat = null;
   let currentLng = null;
   let isSimulated = false;
   let watchId = null;
-  let dismissedShopId = null;
+  let dismissedBrandId = null;
+  let isFetchingApi = false;
 
   // 初回サンプルデータ
-  if (shops.length === 0) {
+  if (brands.length === 0) {
     const dummyCanvas = document.createElement('canvas');
     dummyCanvas.width = 400; dummyCanvas.height = 160;
     const ctx = dummyCanvas.getContext('2d');
@@ -175,21 +180,20 @@
     ctx.font = '16px monospace'; ctx.textAlign = 'center';
     ctx.fillText('2900 1234 5678 9012', 200, 142);
 
-    shops.push({
-      id: 'demo-1',
-      name: 'デモ店舗（サンプルスーパー）',
-      lat: 35.6538,
-      lng: 139.9020,
+    brands.push({
+      id: 'sample-matsukiyo',
+      name: 'マツモトキヨシ',
       image: dummyCanvas.toDataURL('image/png')
     });
-    saveShops();
+    saveBrands();
   }
 
-  function saveShops() {
-    localStorage.setItem('gps_point_shops_v1', JSON.stringify(shops));
-    renderShops();
+  function saveBrands() {
+    localStorage.setItem('gps_point_brands_v2', JSON.stringify(brands));
+    renderBrands();
   }
 
+  // 2点間の距離（メートル）
   function calcDistance(lat1, lon1, lat2, lon2) {
     const R = 6371e3;
     const rad = Math.PI / 180;
@@ -201,26 +205,121 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function renderShops() {
-    const listEl = document.getElementById('shop-list');
-    if (shops.length === 0) {
-      listEl.innerHTML = '<div class="status-box">登録店舗がありません。下のフォームから追加してください。</div>';
+  // 文字列の正規化（全角英数→半角、スペース除去、小文字化）
+  function normalizeText(str) {
+    return str
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+      .replace(/[\s・\-ー]/g, '')
+      .toLowerCase();
+  }
+
+  // Overpass APIで現在地周辺の店舗データを一括取得
+  async function fetchNearbyStores(lat, lng, force = false) {
+    if (isFetchingApi || brands.length === 0) return;
+
+    if (!force && lastFetchLat !== null && lastFetchLng !== null) {
+      const moved = calcDistance(lat, lng, lastFetchLat, lastFetchLng);
+      if (moved < REFETCH_DISTANCE_M) return;
+    }
+
+    isFetchingApi = true;
+    document.getElementById('api-status').innerHTML = '🔍 地図データから周辺の店舗を検索中...';
+
+    // 周辺600m以内の名前を持つ店舗・施設を取得するOverpassクエリ
+    const query = `
+      [out:json][timeout:10];
+      (
+        node(around:${SEARCH_RADIUS_M},${lat},${lng})["name"];
+        way(around:${SEARCH_RADIUS_M},${lat},${lng})["name"];
+      );
+      out center tags;
+    `;
+
+    try {
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(query)
+      });
+      const data = await res.json();
+
+      nearbyPlaces = (data.elements || []).map(el => {
+        const pLat = el.lat || (el.center && el.center.lat);
+        const pLng = el.lon || (el.center && el.center.lon);
+        const pName = (el.tags && (el.tags.name || el.tags.brand)) || '';
+        return { name: pName, lat: pLat, lng: pLng };
+      }).filter(p => p.name && p.lat && p.lng);
+
+      lastFetchLat = lat;
+      lastFetchLng = lng;
+
+      document.getElementById('api-status').innerHTML =
+        `🗺 周辺${SEARCH_RADIUS_M}m内の施設 <strong>${nearbyPlaces.length}件</strong> をスキャン完了`;
+      checkProximity();
+    } catch (e) {
+      document.getElementById('api-status').innerHTML =
+        '<span class="status-warn">⚠️ 地図データの取得に失敗しました（自動再試行します）</span>';
+    } finally {
+      isFetchingApi = false;
+    }
+  }
+
+  function forceRefreshNearby() {
+    if (currentLat === null || currentLng === null) {
+      startGPS();
       return;
     }
-    listEl.innerHTML = shops.map(shop => {
-      let distText = `緯度:${shop.lat.toFixed(4)}, 経度:${shop.lng.toFixed(4)}`;
-      if (currentLat !== null && currentLng !== null) {
-        const d = Math.round(calcDistance(currentLat, currentLng, shop.lat, shop.lng));
-        distText += ` ｜ 現在地から <strong>約${d}m</strong>`;
+    fetchNearbyStores(currentLat, currentLng, true);
+  }
+
+  // ブランド名に一致する最寄り店舗を探す
+  function findNearestBranch(brandName) {
+    const targetNorm = normalizeText(brandName);
+    if (!targetNorm) return null;
+
+    let nearest = null;
+    let minDist = Infinity;
+
+    for (const place of nearbyPlaces) {
+      const placeNorm = normalizeText(place.name);
+      if (placeNorm.includes(targetNorm) || targetNorm.includes(placeNorm)) {
+        const d = calcDistance(currentLat, currentLng, place.lat, place.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = { placeName: place.name, distance: Math.round(d) };
+        }
       }
+    }
+    return nearest;
+  }
+
+  function renderBrands() {
+    const listEl = document.getElementById('brand-list');
+    if (brands.length === 0) {
+      listEl.innerHTML = '<div class="status-box">登録済みの会員証がありません。下のフォームから登録してください。</div>';
+      return;
+    }
+
+    listEl.innerHTML = brands.map(brand => {
+      let statusLine = '周辺店舗を検索待機中...';
+      if (currentLat !== null && currentLng !== null) {
+        const match = findNearestBranch(brand.name);
+        if (match) {
+          statusLine = `📍 最寄り: <strong>${escapeHtml(match.placeName)}</strong>（約${match.distance}m）`;
+        } else {
+          statusLine = `周辺${SEARCH_RADIUS_M}m以内に該当店舗なし`;
+        }
+      }
+
       return `
-        <div class="shop-item">
-          <div class="shop-name">${escapeHtml(shop.name)}</div>
-          <div class="shop-meta">${distText}</div>
-          <div class="shop-actions">
-            <button class="btn-show" onclick="manualShow('${shop.id}')">今すぐ表示</button>
-            <button class="btn-test" onclick="simulateLocation('${shop.id}')">ここへ移動(テスト)</button>
-            <button class="btn-danger" onclick="deleteShop('${shop.id}')">削除</button>
+        <div class="brand-item">
+          <div class="brand-header">
+            <div class="brand-name">${escapeHtml(brand.name)}</div>
+          </div>
+          <div class="brand-meta">${statusLine}</div>
+          <div class="brand-actions">
+            <button class="btn-show btn-sm" onclick="manualShow('${brand.id}')">今すぐ表示</button>
+            <button class="btn-test btn-sm" onclick="simulateNearBrand('${brand.id}')">入店テスト</button>
+            <button class="btn-danger btn-sm" onclick="deleteBrand('${brand.id}')">削除</button>
           </div>
         </div>
       `;
@@ -229,77 +328,77 @@
 
   function checkProximity() {
     if (currentLat === null || currentLng === null) return;
-    renderShops();
+    renderBrands();
 
-    let nearest = null;
+    let hitBrand = null;
+    let hitBranch = null;
     let minDist = Infinity;
 
-    for (const shop of shops) {
-      const dist = calcDistance(currentLat, currentLng, shop.lat, shop.lng);
-      if (dist <= TRIGGER_RADIUS_M && dist < minDist) {
-        minDist = dist;
-        nearest = shop;
+    for (const brand of brands) {
+      const match = findNearestBranch(brand.name);
+      if (match && match.distance <= TRIGGER_RADIUS_M && match.distance < minDist) {
+        minDist = match.distance;
+        hitBrand = brand;
+        hitBranch = match;
       }
     }
 
-    if (nearest && nearest.id !== dismissedShopId) {
-      showPopup(nearest, Math.round(minDist), false);
+    if (hitBrand && hitBrand.id !== dismissedBrandId) {
+      showPopup(hitBrand, hitBranch.placeName, hitBranch.distance, false);
     }
   }
 
-  function manualShow(shopId) {
-    const shop = shops.find(s => s.id === shopId);
-    if (!shop) return;
-    showPopup(shop, 0, true);
+  function manualShow(brandId) {
+    const brand = brands.find(b => b.id === brandId);
+    if (!brand) return;
+    showPopup(brand, '手動表示', 0, true);
   }
 
-  function showPopup(shop, dist, isManual) {
-    document.getElementById('popup-shop-name').textContent = shop.name;
-    document.getElementById('popup-barcode-img').src = shop.image;
+  function showPopup(brand, branchName, dist, isManual) {
+    document.getElementById('popup-brand-name').textContent = brand.name;
+    document.getElementById('popup-branch-name').textContent = isManual ? '' : branchName;
+    document.getElementById('popup-barcode-img').src = brand.image;
+
     if (isManual) {
       document.getElementById('popup-reason').textContent = '📱 手動表示モード';
     } else if (isSimulated) {
-      document.getElementById('popup-reason').textContent = `🧪 テスト検知（店舗まで ${dist}m）`;
+      document.getElementById('popup-reason').textContent = `🧪 入店シミュレーション（${dist}m）`;
     } else {
-      document.getElementById('popup-reason').textContent = `📍 店舗エリア検知（店舗まで約 ${dist}m）`;
+      document.getElementById('popup-reason').textContent = `📍 店舗エリア検知（約${dist}m）`;
     }
     document.getElementById('popup-overlay').style.display = 'flex';
   }
 
   function closePopup() {
-    const currentName = document.getElementById('popup-shop-name').textContent;
-    const target = shops.find(s => s.name === currentName);
-    if (target) dismissedShopId = target.id;
+    const currentName = document.getElementById('popup-brand-name').textContent;
+    const target = brands.find(b => b.name === currentName);
+    if (target) dismissedBrandId = target.id;
     document.getElementById('popup-overlay').style.display = 'none';
   }
 
-  function simulateLocation(shopId) {
-    const shop = shops.find(s => s.id === shopId);
-    if (!shop) return;
+  // 入店テスト（目の前にその店舗がある状態を再現）
+  function simulateNearBrand(brandId) {
+    const brand = brands.find(b => b.id === brandId);
+    if (!brand) return;
     isSimulated = true;
-    dismissedShopId = null;
-    currentLat = shop.lat;
-    currentLng = shop.lng;
-    document.getElementById('gps-status').innerHTML =
-      `<span class="status-active">🧪 仮想位置テスト中：</span> ${escapeHtml(shop.name)} の目の前に移動しました`;
-    checkProximity();
+    dismissedBrandId = null;
+    showPopup(brand, `${brand.name} テスト店`, 15, false);
   }
 
   function resetSimulation() {
     isSimulated = false;
-    dismissedShopId = null;
+    dismissedBrandId = null;
     document.getElementById('popup-overlay').style.display = 'none';
-    document.getElementById('gps-status').textContent = '仮想テストを解除しました。';
-    if (watchId !== null) startGPS();
+    startGPS();
   }
 
+  // 実機GPS自動監視
   function startGPS() {
     if (!navigator.geolocation) {
-      alert('このブラウザはGPSに対応していません。');
+      document.getElementById('gps-status').textContent = 'このブラウザはGPSに対応していません。';
       return;
     }
     isSimulated = false;
-    document.getElementById('gps-status').textContent = 'GPS信号を取得中...（位置情報の許可を求められたら「許可」を押してください）';
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
 
     watchId = navigator.geolocation.watchPosition(
@@ -308,56 +407,27 @@
         currentLat = pos.coords.latitude;
         currentLng = pos.coords.longitude;
         const acc = Math.round(pos.coords.accuracy);
+
         document.getElementById('gps-status').innerHTML =
-          `<span class="status-active">📡 GPS監視中</span>（精度: ±${acc}m）<br>現在地: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+          `<span class="status-active">📡 GPS自動監視中</span>（精度: ±${acc}m）`;
+
+        fetchNearbyStores(currentLat, currentLng, false);
         checkProximity();
       },
       (err) => {
-        document.getElementById('gps-status').textContent = `GPSエラー: ${err.message}`;
+        document.getElementById('gps-status').innerHTML =
+          `<span class="status-warn">⚠️ 位置情報エラー:</span> ${err.message}（Safariの設定で位置情報を許可してください）`;
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );
   }
 
-  async function searchAddress() {
-    const q = document.getElementById('search-query').value.trim();
-    if (!q) return alert('検索する住所や駅名を入力してください');
-    try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
-      const data = await res.json();
-      if (data && data.length > 0) {
-        document.getElementById('shop-lat').value = parseFloat(data[0].lat).toFixed(6);
-        document.getElementById('shop-lng').value = parseFloat(data[0].lon).toFixed(6);
-        alert(`座標を取得しました：\n${data[0].display_name}`);
-      } else {
-        alert('場所が見つかりませんでした。駅名や住所で再度お試しください。');
-      }
-    } catch (e) {
-      alert('検索に失敗しました。ネットワーク接続を確認してください。');
-    }
-  }
+  function addBrand() {
+    const name = document.getElementById('brand-name').value.trim();
+    const fileInput = document.getElementById('brand-image');
 
-  function fillCurrentLocation() {
-    if (!navigator.geolocation) return alert('GPS非対応です');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        document.getElementById('shop-lat').value = pos.coords.latitude.toFixed(6);
-        document.getElementById('shop-lng').value = pos.coords.longitude.toFixed(6);
-        alert('現在地の座標を入力しました！');
-      },
-      (err) => alert('現在地を取得できませんでした: ' + err.message),
-      { enableHighAccuracy: true }
-    );
-  }
-
-  function addShop() {
-    const name = document.getElementById('shop-name').value.trim();
-    const lat = parseFloat(document.getElementById('shop-lat').value);
-    const lng = parseFloat(document.getElementById('shop-lng').value);
-    const fileInput = document.getElementById('shop-image');
-
-    if (!name || isNaN(lat) || isNaN(lng)) {
-      alert('店舗名・緯度・経度を正しく入力してください。');
+    if (!name) {
+      alert('店舗・チェーン名を入力してください。');
       return;
     }
     if (!fileInput.files || !fileInput.files[0]) {
@@ -367,7 +437,6 @@
 
     const reader = new FileReader();
     reader.onload = function(e) {
-      // 画像容量を軽くするためリサイズ圧縮（localStorage上限対策）
       const img = new Image();
       img.onload = function() {
         const canvas = document.createElement('canvas');
@@ -379,34 +448,37 @@
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressedData = canvas.toDataURL('image/jpeg', 0.85);
 
-        shops.push({
-          id: 'shop-' + Date.now(),
+        brands.push({
+          id: 'brand-' + Date.now(),
           name: name,
-          lat: lat,
-          lng: lng,
           image: compressedData
         });
-        saveShops();
-        document.getElementById('shop-name').value = '';
-        document.getElementById('shop-image').value = '';
-        alert(`「${name}」を登録しました！`);
+        saveBrands();
+        document.getElementById('brand-name').value = '';
+        document.getElementById('brand-image').value = '';
+        alert(`「${name}」を登録しました！全国の店舗に近づくと自動で反応します。`);
+        checkProximity();
       };
       img.src = e.target.result;
     };
     reader.readAsDataURL(fileInput.files[0]);
   }
 
-  function deleteShop(id) {
-    if (!confirm('この店舗を削除しますか？')) return;
-    shops = shops.filter(s => s.id !== id);
-    saveShops();
+  function deleteBrand(id) {
+    if (!confirm('この会員証を削除しますか？')) return;
+    brands = brands.filter(b => b.id !== id);
+    saveBrands();
   }
 
   function escapeHtml(str) {
     return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
-  renderShops();
+  // ページ読み込みと同時に自動スタート
+  window.addEventListener('DOMContentLoaded', () => {
+    renderBrands();
+    startGPS();
+  });
 </script>
 </body>
 </html>
