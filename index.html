@@ -42,9 +42,7 @@
     .btn-test { background: #dbeafe; color: #1d4ed8; }
     .btn-danger { background: #fee2e2; color: #b91c1c; }
 
-    .brand-item {
-      padding: 12px 0; border-bottom: 1px solid #f3f4f6;
-    }
+    .brand-item { padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
     .brand-item:last-child { border-bottom: none; }
     .brand-header { display: flex; justify-content: space-between; align-items: center; }
     .brand-name { font-weight: bold; font-size: 1rem; }
@@ -91,7 +89,7 @@
 
   <h1>
     GPSポイントランチャー
-    <span class="badge">全国チェーン自動対応</span>
+    <span class="badge">大容量DB対応版</span>
   </h1>
 
   <!-- 自動GPS＆周辺店舗検索ステータス -->
@@ -107,26 +105,26 @@
   <!-- 登録済みチェーン店・会員証リスト -->
   <div class="card">
     <h2>💳 登録済みの会員証（半径100mで自動表示）</h2>
-    <div id="brand-list"></div>
+    <div id="brand-list"><div class="status-box">データを読み込み中...</div></div>
   </div>
 
   <!-- 新規会員証登録（チェーン名のみ） -->
   <div class="card">
     <h2>➕ 新しい会員証を登録</h2>
     <label>店舗・チェーン名</label>
-    <input type="text" id="brand-name" placeholder="例：マツモトキヨシ、セブン-イレブン、ライフ">
-    <div class="hint">※「マツモトキヨシ」と登録すると、全国の店舗に近づいた際に自動で反応します。</div>
+    <input type="text" id="brand-name" placeholder="例：マツモトキヨシ、セブン-イレブン、マクドナルド">
+    <div class="hint">※チェーン名を1つ登録すると、全国の店舗に近づいた際に自動で反応します。</div>
 
     <label>会員バーコード画像（スクショ等）</label>
     <input type="file" id="brand-image" accept="image/*">
 
-    <button class="btn-primary" onclick="addBrand()">この会員証を登録する</button>
+    <button class="btn-primary" id="add-btn" onclick="addBrand()">この会員証を登録する</button>
   </div>
 
   <!-- 開発・テスト用折りたたみメニュー -->
   <details class="dev-box">
     <summary>🛠 テスト・デバッグメニュー</summary>
-    <p style="margin:8px 0;">店に行かずに自動ポップアップをテストしたい場合は、各カードの「テスト表示」を押すか、以下からGPSを再起動できます。</p>
+    <p style="margin:8px 0;">店に行かずに自動ポップアップをテストしたい場合は、各カードの「入店テスト」を押すか、以下からGPSを再起動できます。</p>
     <button class="btn-secondary btn-sm" onclick="startGPS()">GPS監視を再起動</button>
     <button class="btn-secondary btn-sm" onclick="resetSimulation()">仮想テスト解除</button>
   </details>
@@ -152,12 +150,15 @@
   </div>
 
 <script>
-  const TRIGGER_RADIUS_M = 100;      // 自動ポップアップする距離（100m）
-  const SEARCH_RADIUS_M = 600;       // Overpass APIで周辺店舗を検索する範囲（600m）
-  const REFETCH_DISTANCE_M = 300;    // 再検索を行う移動距離（300m）
+  const TRIGGER_RADIUS_M = 100;
+  const SEARCH_RADIUS_M = 600;
+  const REFETCH_DISTANCE_M = 300;
+  const DB_NAME = 'GpsPointLauncherDB';
+  const STORE_NAME = 'brands';
 
-  let brands = JSON.parse(localStorage.getItem('gps_point_brands_v2') || '[]');
-  let nearbyPlaces = [];             // Overpass APIから取得した周辺店舗リスト
+  let db = null;
+  let brands = [];
+  let nearbyPlaces = [];
   let lastFetchLat = null;
   let lastFetchLng = null;
   let currentLat = null;
@@ -167,33 +168,80 @@
   let dismissedBrandId = null;
   let isFetchingApi = false;
 
-  // 初回サンプルデータ
-  if (brands.length === 0) {
-    const dummyCanvas = document.createElement('canvas');
-    dummyCanvas.width = 400; dummyCanvas.height = 160;
-    const ctx = dummyCanvas.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 400, 160);
-    ctx.fillStyle = '#000000';
-    for (let i = 30; i < 370; i += 6) {
-      if (Math.random() > 0.35) ctx.fillRect(i, 20, (Math.random() > 0.5 ? 4 : 2), 100);
-    }
-    ctx.font = '16px monospace'; ctx.textAlign = 'center';
-    ctx.fillText('2900 1234 5678 9012', 200, 142);
-
-    brands.push({
-      id: 'sample-matsukiyo',
-      name: 'マツモトキヨシ',
-      image: dummyCanvas.toDataURL('image/png')
+  // --- IndexedDB ラッパー関数 ---
+  function initDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains(STORE_NAME)) {
+          database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = (e) => {
+        db = e.target.result;
+        resolve(db);
+      };
+      req.onerror = (e) => reject(e.target.error);
     });
-    saveBrands();
   }
 
-  function saveBrands() {
-    localStorage.setItem('gps_point_brands_v2', JSON.stringify(brands));
+  function dbGetAll() {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function dbPut(item) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.put(item);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function dbDelete(id) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  // サンプルデータ生成（重複防止）
+  async function ensureSampleData() {
+    brands = await dbGetAll();
+    if (brands.length === 0) {
+      const dummyCanvas = document.createElement('canvas');
+      dummyCanvas.width = 400; dummyCanvas.height = 160;
+      const ctx = dummyCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 400, 160);
+      ctx.fillStyle = '#000000';
+      for (let i = 30; i < 370; i += 6) {
+        if (Math.random() > 0.35) ctx.fillRect(i, 20, (Math.random() > 0.5 ? 4 : 2), 100);
+      }
+      ctx.font = '16px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('2900 1234 5678 9012', 200, 142);
+
+      const sample = {
+        id: 'sample-matsukiyo',
+        name: 'マツモトキヨシ',
+        image: dummyCanvas.toDataURL('image/png')
+      };
+      await dbPut(sample);
+      brands = [sample];
+    }
     renderBrands();
   }
 
-  // 2点間の距離（メートル）
   function calcDistance(lat1, lon1, lat2, lon2) {
     const R = 6371e3;
     const rad = Math.PI / 180;
@@ -205,7 +253,6 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // 文字列の正規化（全角英数→半角、スペース除去、小文字化）
   function normalizeText(str) {
     return str
       .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
@@ -213,7 +260,6 @@
       .toLowerCase();
   }
 
-  // Overpass APIで現在地周辺の店舗データを一括取得
   async function fetchNearbyStores(lat, lng, force = false) {
     if (isFetchingApi || brands.length === 0) return;
 
@@ -225,7 +271,6 @@
     isFetchingApi = true;
     document.getElementById('api-status').innerHTML = '🔍 地図データから周辺の店舗を検索中...';
 
-    // 周辺600m以内の名前を持つ店舗・施設を取得するOverpassクエリ
     const query = `
       [out:json][timeout:10];
       (
@@ -257,7 +302,7 @@
       checkProximity();
     } catch (e) {
       document.getElementById('api-status').innerHTML =
-        '<span class="status-warn">⚠️ 地図データの取得に失敗しました（自動再試行します）</span>';
+        '<span class="status-warn">⚠️ 地図データの取得に失敗しました（再検索ボタンで再試行）</span>';
     } finally {
       isFetchingApi = false;
     }
@@ -271,7 +316,6 @@
     fetchNearbyStores(currentLat, currentLng, true);
   }
 
-  // ブランド名に一致する最寄り店舗を探す
   function findNearestBranch(brandName) {
     const targetNorm = normalizeText(brandName);
     if (!targetNorm) return null;
@@ -376,7 +420,6 @@
     document.getElementById('popup-overlay').style.display = 'none';
   }
 
-  // 入店テスト（目の前にその店舗がある状態を再現）
   function simulateNearBrand(brandId) {
     const brand = brands.find(b => b.id === brandId);
     if (!brand) return;
@@ -392,7 +435,6 @@
     startGPS();
   }
 
-  // 実機GPS自動監視
   function startGPS() {
     if (!navigator.geolocation) {
       document.getElementById('gps-status').textContent = 'このブラウザはGPSに対応していません。';
@@ -416,15 +458,17 @@
       },
       (err) => {
         document.getElementById('gps-status').innerHTML =
-          `<span class="status-warn">⚠️ 位置情報エラー:</span> ${err.message}（Safariの設定で位置情報を許可してください）`;
+          `<span class="status-warn">⚠️ 位置情報エラー:</span> ${err.message}（設定で位置情報を許可してください）`;
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );
   }
 
   function addBrand() {
-    const name = document.getElementById('brand-name').value.trim();
+    const nameInput = document.getElementById('brand-name');
     const fileInput = document.getElementById('brand-image');
+    const btn = document.getElementById('add-btn');
+    const name = nameInput.value.trim();
 
     if (!name) {
       alert('店舗・チェーン名を入力してください。');
@@ -435,48 +479,83 @@
       return;
     }
 
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+
     const reader = new FileReader();
+    reader.onerror = () => {
+      alert('画像の読み込みに失敗しました。別の画像で試してください。');
+      btn.disabled = false;
+      btn.textContent = 'この会員証を登録する';
+    };
+
     reader.onload = function(e) {
       const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const maxW = 800;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressedData = canvas.toDataURL('image/jpeg', 0.85);
+      img.onerror = () => {
+        alert('画像データの解析に失敗しました。PNGやJPEG形式のスクショを使用してください。');
+        btn.disabled = false;
+        btn.textContent = 'この会員証を登録する';
+      };
+      img.onload = async function() {
+        try {
+          const canvas = document.createElement('canvas');
+          const maxW = 700;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressedData = canvas.toDataURL('image/jpeg', 0.8);
 
-        brands.push({
-          id: 'brand-' + Date.now(),
-          name: name,
-          image: compressedData
-        });
-        saveBrands();
-        document.getElementById('brand-name').value = '';
-        document.getElementById('brand-image').value = '';
-        alert(`「${name}」を登録しました！全国の店舗に近づくと自動で反応します。`);
-        checkProximity();
+          const newItem = {
+            id: 'brand-' + Date.now(),
+            name: name,
+            image: compressedData
+          };
+
+          await dbPut(newItem);
+          brands.push(newItem);
+          renderBrands();
+
+          nameInput.value = '';
+          fileInput.value = '';
+          alert(`「${name}」を登録しました！`);
+          checkProximity();
+        } catch (err) {
+          alert('保存エラーが発生しました: ' + (err.message || err));
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'この会員証を登録する';
+        }
       };
       img.src = e.target.result;
     };
     reader.readAsDataURL(fileInput.files[0]);
   }
 
-  function deleteBrand(id) {
+  async function deleteBrand(id) {
     if (!confirm('この会員証を削除しますか？')) return;
-    brands = brands.filter(b => b.id !== id);
-    saveBrands();
+    try {
+      await dbDelete(id);
+      brands = brands.filter(b => b.id !== id);
+      renderBrands();
+    } catch (err) {
+      alert('削除に失敗しました: ' + (err.message || err));
+    }
   }
 
   function escapeHtml(str) {
     return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
-  // ページ読み込みと同時に自動スタート
-  window.addEventListener('DOMContentLoaded', () => {
-    renderBrands();
+  // 起動時初期化
+  window.addEventListener('DOMContentLoaded', async () => {
+    try {
+      await initDB();
+      await ensureSampleData();
+    } catch (err) {
+      alert('データベースの初期化に失敗しました: ' + (err.message || err));
+    }
     startGPS();
   });
 </script>
