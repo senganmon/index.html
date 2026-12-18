@@ -21,16 +21,33 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 16px; padding-bottom: 48px; background: var(--bg); color: var(--text); }
-    h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
-    .badge { font-size: 0.68rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
+    h1 { font-size: 1.12rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .badge { font-size: 0.66rem; background: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 999px; font-weight: bold; }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .card h2 { font-size: 0.95rem; margin: 0 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
     .status-box { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
     .status-active { color: #059669; font-weight: bold; }
     .status-warn { color: #d97706; font-weight: bold; }
     label { display: block; font-size: 0.8rem; font-weight: 600; margin: 10px 0 4px; }
-    input[type="text"], input[type="file"] {
+    input[type="text"], input[type="url"], input[type="file"] {
       width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; background: #fff;
+    }
+    .mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;
+    }
+    .mode-option {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 8px; border: 1.5px solid #d1d5db; border-radius: 8px;
+      font-size: 0.8rem; font-weight: bold; cursor: pointer; background: #f9fafb; color: #374151;
+    }
+    .mode-option input { margin: 0; }
+    .mode-option.active {
+      border-color: var(--accent); background: #eff6ff; color: #1e40af;
+    }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .preset-btn {
+      width: auto; margin: 0; padding: 6px 10px; font-size: 0.72rem;
+      background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; border-radius: 999px;
     }
     .hint { font-size: 0.72rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
     button {
@@ -48,8 +65,9 @@
     .brand-item { padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
     .brand-item:last-child { border-bottom: none; }
     .brand-header { display: flex; justify-content: space-between; align-items: center; }
-    .brand-name { font-weight: bold; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .brand-name { font-weight: bold; font-size: 1rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .tag-qr { font-size: 0.65rem; background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+    .tag-app { font-size: 0.65rem; background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
     .brand-meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; margin-bottom: 8px; line-height: 1.4; }
     .brand-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -78,6 +96,15 @@
       border-radius: 8px; background: #fff; padding: 8px; cursor: zoom-in;
     }
     .tap-hint { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+    .launch-box {
+      padding: 20px 12px; border: 2px dashed #d1d5db; border-radius: 12px; background: #f9fafb; margin: 8px 0 4px;
+    }
+    .launch-desc { font-size: 0.8rem; color: var(--muted); margin: 0 0 12px; line-height: 1.4; }
+    .launch-main-btn {
+      display: block; width: 100%; padding: 16px; border-radius: 10px;
+      background: var(--accent); color: #fff; font-size: 1rem; font-weight: bold;
+      text-decoration: none; text-align: center;
+    }
     .pay-label { font-size: 0.75rem; color: var(--muted); margin: 12px 0 8px; font-weight: bold; }
     .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .pay-btn {
@@ -102,7 +129,7 @@
 
   <h1>
     GPSポイントランチャー
-    <span class="badge">QR診断・高精細版</span>
+    <span class="badge">ハイブリッド対応版</span>
   </h1>
 
   <!-- 自動GPS＆周辺店舗検索ステータス -->
@@ -121,16 +148,42 @@
     <div id="brand-list"><div class="status-box">データを読み込み中...</div></div>
   </div>
 
-  <!-- 新規会員証登録（チェーン名のみ） -->
+  <!-- 新規会員証登録（画像 or アプリ直起動） -->
   <div class="card">
     <h2>➕ 新しい会員証を登録</h2>
     <label>店舗・チェーン名</label>
     <input type="text" id="brand-name" placeholder="例：マツモトキヨシ、セブン-イレブン、マクドナルド">
     <div class="hint">※チェーン名を1つ登録すると、全国の店舗に近づいた際に自動で反応します。</div>
 
-    <label>会員バーコード／QR画像（スクショそのままOK）</label>
-    <input type="file" id="brand-image" accept="image/*">
-    <div class="hint">※QRコードが含まれるスクショは自動で多段階スキャンし、くっきりした大サイズに再生成します。</div>
+    <label>登録方法</label>
+    <div class="mode-switch">
+      <label class="mode-option active" id="opt-image">
+        <input type="radio" name="reg-mode" value="image" checked onchange="toggleRegMode()"> 画像で登録
+      </label>
+      <label class="mode-option" id="opt-app">
+        <input type="radio" name="reg-mode" value="app" onchange="toggleRegMode()"> アプリ直起動
+      </label>
+    </div>
+
+    <!-- 画像登録エリア -->
+    <div id="image-input-area">
+      <label>会員バーコード／QR画像（スクショそのままOK）</label>
+      <input type="file" id="brand-image" accept="image/*">
+      <div class="hint">※QRコードが含まれるスクショは自動で多段階スキャンし、くっきりした大サイズに再生成します。</div>
+    </div>
+
+    <!-- アプリ直起動登録エリア -->
+    <div id="app-input-area" style="display:none;">
+      <label>起動するURLスキーム／公式Webページ</label>
+      <input type="text" id="brand-app-url" placeholder="例：paypay://、dbarai://、https://...">
+      <div class="preset-row">
+        <button type="button" class="preset-btn" onclick="setAppPreset('paypay://')">PayPay</button>
+        <button type="button" class="preset-btn" onclick="setAppPreset('rakutenpay://')">楽天ペイ</button>
+        <button type="button" class="preset-btn" onclick="setAppPreset('dbarai://')">d払い</button>
+        <button type="button" class="preset-btn" onclick="setAppPreset('shoebox://')">Appleウォレット</button>
+      </div>
+      <div class="hint">※スクショ禁止や動的バーコードのアプリは、ここから1タップ起動のランチャーとして登録できます。</div>
+    </div>
 
     <button class="btn-primary" id="add-btn" onclick="addBrand()">この会員証を登録する</button>
   </div>
@@ -149,10 +202,20 @@
       <div class="popup-badge" id="popup-reason">📍 店舗エリア検知</div>
       <div class="popup-title" id="popup-brand-name">店舗名</div>
       <div class="popup-sub" id="popup-branch-name"></div>
-      <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード" onclick="openZoom()">
-      <div class="tap-hint">▲ タップで画面いっぱいに拡大表示</div>
 
-      <div class="pay-label">▼ ポイントを提示したら決済アプリを起動</div>
+      <!-- 画像表示エリア -->
+      <div id="popup-image-area">
+        <img id="popup-barcode-img" class="barcode-img" src="" alt="会員バーコード" onclick="openZoom()">
+        <div class="tap-hint">▲ タップで画面いっぱいに拡大表示</div>
+      </div>
+
+      <!-- アプリ直起動エリア -->
+      <div id="popup-launch-area" class="launch-box" style="display:none;">
+        <p class="launch-desc">スクショ禁止・動的コード対応モードです。<br>下のボタンから公式アプリを直接起動してください。</p>
+        <a id="popup-launch-btn" href="#" class="launch-main-btn">🚀 アプリを起動する</a>
+      </div>
+
+      <div class="pay-label">▼ 決済アプリを直接起動</div>
       <div class="pay-grid">
         <a href="paypay://" class="pay-btn pay-paypay">PayPay</a>
         <a href="rakutenpay://" class="pay-btn pay-rakuten">楽天ペイ</a>
@@ -188,6 +251,19 @@
   let watchId = null;
   let dismissedBrandId = null;
   let isFetchingApi = false;
+
+  // 登録モード切り替え
+  function toggleRegMode() {
+    const mode = document.querySelector('input[name="reg-mode"]:checked').value;
+    document.getElementById('image-input-area').style.display = mode === 'image' ? 'block' : 'none';
+    document.getElementById('app-input-area').style.display = mode === 'app' ? 'block' : 'none';
+    document.getElementById('opt-image').classList.toggle('active', mode === 'image');
+    document.getElementById('opt-app').classList.toggle('active', mode === 'app');
+  }
+
+  function setAppPreset(url) {
+    document.getElementById('brand-app-url').value = url;
+  }
 
   // --- IndexedDB ラッパー関数 ---
   function initDB() {
@@ -248,6 +324,7 @@
       const sample = {
         id: 'sample-matsukiyo',
         name: 'マツモトキヨシ',
+        type: 'image',
         image: dummyCanvas.toDataURL('image/png'),
         isOptimizedQR: false
       };
@@ -386,12 +463,18 @@
           statusLine = `周辺${SEARCH_RADIUS_M}m以内に該当店舗なし`;
         }
       }
-      const qrBadge = brand.isOptimizedQR ? '<span class="tag-qr">QR高画質化済</span>' : '';
+
+      let badgeHtml = '';
+      if (brand.type === 'app') {
+        badgeHtml = '<span class="tag-app">アプリ直起動</span>';
+      } else if (brand.isOptimizedQR) {
+        badgeHtml = '<span class="tag-qr">QR高画質化済</span>';
+      }
 
       return `
         <div class="brand-item">
           <div class="brand-header">
-            <div class="brand-name">${escapeHtml(brand.name)} ${qrBadge}</div>
+            <div class="brand-name">${escapeHtml(brand.name)} ${badgeHtml}</div>
           </div>
           <div class="brand-meta">${statusLine}</div>
           <div class="brand-actions">
@@ -435,7 +518,21 @@
   function showPopup(brand, branchName, dist, isManual) {
     document.getElementById('popup-brand-name').textContent = brand.name;
     document.getElementById('popup-branch-name').textContent = isManual ? '' : branchName;
-    document.getElementById('popup-barcode-img').src = brand.image;
+
+    const imgArea = document.getElementById('popup-image-area');
+    const launchArea = document.getElementById('popup-launch-area');
+
+    if (brand.type === 'app' && brand.appUrl) {
+      imgArea.style.display = 'none';
+      launchArea.style.display = 'block';
+      const launchBtn = document.getElementById('popup-launch-btn');
+      launchBtn.href = brand.appUrl;
+      launchBtn.textContent = `🚀 ${brand.name}アプリを起動する`;
+    } else {
+      imgArea.style.display = 'block';
+      launchArea.style.display = 'none';
+      document.getElementById('popup-barcode-img').src = brand.image || '';
+    }
 
     if (isManual) {
       document.getElementById('popup-reason').textContent = '📱 手動表示モード';
@@ -575,16 +672,50 @@
     }
   }
 
-  function addBrand() {
+  async function addBrand() {
     const nameInput = document.getElementById('brand-name');
     const fileInput = document.getElementById('brand-image');
+    const appUrlInput = document.getElementById('brand-app-url');
     const btn = document.getElementById('add-btn');
     const name = nameInput.value.trim();
+    const mode = document.querySelector('input[name="reg-mode"]:checked').value;
 
     if (!name) {
       alert('店舗・チェーン名を入力してください。');
       return;
     }
+
+    // --- アプリ直起動モードでの登録 ---
+    if (mode === 'app') {
+      const appUrl = appUrlInput.value.trim();
+      if (!appUrl) {
+        alert('起動するURLスキームまたはWebページのURLを入力してください。');
+        return;
+      }
+      try {
+        const newItem = {
+          id: 'brand-' + Date.now(),
+          name: name,
+          type: 'app',
+          appUrl: appUrl,
+          image: '',
+          isOptimizedQR: false
+        };
+        await dbPut(newItem);
+        brands.push(newItem);
+        renderBrands();
+
+        nameInput.value = '';
+        appUrlInput.value = '';
+        alert(`「${name}」をアプリ直起動モードで登録しました！`);
+        checkProximity();
+      } catch (err) {
+        alert('保存エラーが発生しました: ' + (err.message || err));
+      }
+      return;
+    }
+
+    // --- 画像登録モード ---
     if (!fileInput.files || !fileInput.files[0]) {
       alert('会員バーコード／QR画像を選択してください。');
       return;
@@ -630,6 +761,7 @@
           const newItem = {
             id: 'brand-' + Date.now(),
             name: name,
+            type: 'image',
             image: finalDataUrl,
             isOptimizedQR: isOptimizedQR
           };
