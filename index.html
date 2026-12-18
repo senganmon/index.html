@@ -102,7 +102,7 @@
 
   <h1>
     GPSポイントランチャー
-    <span class="badge">QR自動最適化版</span>
+    <span class="badge">QR高精細スキャン版</span>
   </h1>
 
   <!-- 自動GPS＆周辺店舗検索ステータス -->
@@ -130,7 +130,7 @@
 
     <label>会員バーコード／QR画像（スクショそのままOK）</label>
     <input type="file" id="brand-image" accept="image/*">
-    <div class="hint">※QRコードが含まれるスクショは自動で読み取り、くっきりした大サイズに再生成します。</div>
+    <div class="hint">※QRコードが含まれるスクショは自動で多段階スキャンし、くっきりした大サイズに再生成します。</div>
 
     <button class="btn-primary" id="add-btn" onclick="addBrand()">この会員証を登録する</button>
   </div>
@@ -509,33 +509,59 @@
     );
   }
 
-  // スクショからQRコードを読み取り、くっきり高解像度に再生成する
+  // スクショからQRコードを読み取り、くっきり高解像度に再生成する（多段階・高精細スキャン版）
   async function tryOptimizeQR(img) {
     try {
       if (typeof jsQR === 'undefined' || typeof QRCode === 'undefined') return null;
 
-      // 解析用キャンバス（大きすぎると重いので最大幅1000pxに調整）
-      const scanCanvas = document.createElement('canvas');
-      const maxScanW = 1000;
-      const scale = Math.min(1, maxScanW / img.width);
-      scanCanvas.width = Math.round(img.width * scale);
-      scanCanvas.height = Math.round(img.height * scale);
-      const ctx = scanCanvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, scanCanvas.width, scanCanvas.height);
+      // 指定した領域を切り出してjsQRでスキャンする補助関数
+      const scanRegion = (sx, sy, sw, sh, scale = 1, enhanceContrast = false) => {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(sw * scale));
+        c.height = Math.max(1, Math.round(sh * scale));
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = false; // ドットがぼやけないようにする
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
 
-      const imageData = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'attemptBoth'
-      });
+        const imageData = ctx.getImageData(0, 0, c.width, c.height);
 
-      if (code && code.data) {
-        // 読み取った中身から、新品の高解像度QRコード画像を生成
-        const crispQrDataUrl = await QRCode.toDataURL(code.data, {
-          width: 600,
-          margin: 2,
-          color: { dark: '#000000', light: '#ffffff' }
+        // 必要なら白黒のコントラストを強調して読み取りやすくする
+        if (enhanceContrast) {
+          const d = imageData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const val = gray > 150 ? 255 : 0;
+            d[i] = d[i + 1] = d[i + 2] = val;
+          }
+        }
+
+        return jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth'
         });
-        return crispQrDataUrl;
+      };
+
+      const w = img.width;
+      const h = img.height;
+
+      // 試すスキャンパターン（全体 → 上半分 → 中央 → 中央コントラスト強調 → 下半分）
+      const attempts = [
+        { sx: 0, sy: 0, sw: w, sh: h, scale: 1, contrast: false },
+        { sx: 0, sy: h * 0.1, sw: w, sh: h * 0.5, scale: 1.5, contrast: false },
+        { sx: w * 0.1, sy: h * 0.15, sw: w * 0.8, sh: h * 0.6, scale: 2, contrast: false },
+        { sx: w * 0.1, sy: h * 0.15, sw: w * 0.8, sh: h * 0.6, scale: 2, contrast: true },
+        { sx: 0, sy: h * 0.4, sw: w, sh: h * 0.55, scale: 1.5, contrast: false }
+      ];
+
+      for (const a of attempts) {
+        const code = scanRegion(a.sx, a.sy, a.sw, a.sh, a.scale, a.contrast);
+        if (code && code.data) {
+          // 読み取った中身から、真っ白背景・高解像度の新品QRコードを生成
+          return await QRCode.toDataURL(code.data, {
+            width: 600,
+            margin: 2,
+            color: { dark: '#000000', light: '#ffffff' }
+          });
+        }
       }
       return null;
     } catch (e) {
@@ -577,7 +603,7 @@
       };
       img.onload = async function() {
         try {
-          // 1. まずQRコードの自動検知＆高画質再生成を試す
+          // 1. まずQRコードの多段階スキャン＆高画質再生成を試す
           const optimizedQr = await tryOptimizeQR(img);
           let finalDataUrl = '';
           let isOptimizedQR = false;
